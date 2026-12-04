@@ -109,44 +109,8 @@ func (t *TreeWalkPool) Release(params listParams) (resultCh chan TreeWalkResult,
 func (t *TreeWalkPool) Set(params listParams, resultCh chan TreeWalkResult, endWalkCh chan struct{}) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	// If we are above the limit delete at least one entry from the pool.
 	if len(t.pool) > treeWalkEntryLimit {
-		age := time.Now()
-		var oldest listParams
-		for k, v := range t.pool {
-			if len(v) == 0 {
-				delete(t.pool, k)
-				continue
-			}
-			// The first element is the oldest, so we only check that.
-			e := v[0]
-			if e.added.Before(age) {
-				oldest = k
-				age = e.added
-			}
-		}
-		// Invalidate and delete oldest.
-		if walks, ok := t.pool[oldest]; ok && len(walks) > 0 {
-			endCh := walks[0].endTimerCh
-			endWalkCh := walks[0].endWalkCh
-			if len(walks) > 1 {
-				// Move walks forward
-				copy(walks, walks[1:])
-				walks = walks[:len(walks)-1]
-				t.pool[oldest] = walks
-			} else {
-				// Only entry, just delete.
-				delete(t.pool, oldest)
-			}
-			select {
-			case endCh <- struct{}{}:
-				close(endWalkCh)
-			default:
-			}
-		} else {
-			// Shouldn't happen, but just in case.
-			delete(t.pool, oldest)
-		}
+		t.evictOldestWalkLocked()
 	}
 
 	// Should be a buffered channel so that Release() never blocks.
@@ -209,4 +173,44 @@ func (t *TreeWalkPool) Set(params listParams, resultCh chan TreeWalkResult, endW
 			return
 		}
 	}(endTimerCh, walkInfo)
+}
+
+// evictOldestWalkLocked removes the oldest cached walk. The caller holds t.mu.
+func (t *TreeWalkPool) evictOldestWalkLocked() {
+	age := time.Now()
+	var oldest listParams
+	for k, v := range t.pool {
+		if len(v) == 0 {
+			delete(t.pool, k)
+			continue
+		}
+		// The first element is the oldest, so we only check that.
+		e := v[0]
+		if e.added.Before(age) {
+			oldest = k
+			age = e.added
+		}
+	}
+	// Invalidate and delete oldest.
+	if walks, ok := t.pool[oldest]; ok && len(walks) > 0 {
+		endCh := walks[0].endTimerCh
+		endWalkCh := walks[0].endWalkCh
+		if len(walks) > 1 {
+			// Move walks forward
+			copy(walks, walks[1:])
+			walks = walks[:len(walks)-1]
+			t.pool[oldest] = walks
+		} else {
+			// Only entry, just delete.
+			delete(t.pool, oldest)
+		}
+		select {
+		case endCh <- struct{}{}:
+			close(endWalkCh)
+		default:
+		}
+	} else {
+		// Shouldn't happen, but just in case.
+		delete(t.pool, oldest)
+	}
 }
