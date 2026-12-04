@@ -171,9 +171,12 @@ jobs:
           go build --ldflags="$(go run buildscripts/gen-ldflags.go)" -o otterio
           go test -timeout 50m ./...
 
-  # Race detector tests are by far the slowest step, so they get their own job.
-  test-race:
-    name: Race detector
+  race-shards:
+    name: Race detector (${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [main, multipart]
     # Allow the 90-minute package budget plus setup, compilation and diagnostics.
     timeout-minutes: 120
     runs-on: ubuntu-latest
@@ -183,6 +186,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test race CI helpers
+        if: matrix.shard == 'main'
         run: python3 -m unittest discover -s buildscripts -p 'test_race_*.py' -v
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         id: go
@@ -211,7 +215,18 @@ jobs:
       # Actions caches are immutable. Save a new build snapshot per commit,
       # restore the nearest compatible one, and let Go validate individual entries.
       - name: Cache race build outputs
+        if: matrix.shard == 'main'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.gocache.outputs.buildcache }}
+          key: gobuild-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-race-kqueue-cgo1-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            gobuild-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-race-kqueue-cgo1-${{ hashFiles('go.mod', 'go.sum') }}-
+            gobuild-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-race-kqueue-cgo1-
+
+      - name: Restore race build outputs
+        if: matrix.shard == 'multipart'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.gocache.outputs.buildcache }}
           key: gobuild-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-race-kqueue-cgo1-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
@@ -223,9 +238,10 @@ jobs:
         shell: bash
         run: go mod download
 
-      - name: Race tests (full suite)
-        id: race
+      - name: Run race tests
         shell: bash
+        env:
+          RACE_SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
           sudo sysctl net.ipv6.conf.all.disable_ipv6=0
@@ -239,7 +255,7 @@ jobs:
           # Use the same launcher as make test-race; stdout stays pure JSON.
           # pipefail ensures tee cannot turn failed tests into a successful step.
           /usr/bin/time -v -o "$RUNNER_TEMP/otterio-race/resources.txt" \
-            bash buildscripts/race.sh -json \
+            bash buildscripts/race.sh "--shard=$RACE_SHARD" -json \
             | tee "$RUNNER_TEMP/otterio-race/race.jsonl"
 
       - name: Summarize race diagnostics
@@ -251,10 +267,21 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: race-diagnostics-${{ github.run_attempt }}
+          name: race-diagnostics-${{ matrix.shard }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/otterio-race/
           if-no-files-found: warn
           retention-days: 7
+
+  test-race:
+    name: Race detector
+    needs: race-shards
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both race shards to pass
+        env:
+          SHARDS_RESULT: ${{ needs.race-shards.result }}
+        run: test "$SHARDS_RESULT" = success
 
   # Lint and code-generation freshness check. Previously these ran implicitly
   # as part of `make test-race` (via the `verifiers` prerequisite), which

@@ -38,6 +38,8 @@ if sys.argv[1] == "list":
     print(os.environ.get("FAKE_PACKAGES", "example.test/storage\\nexample.test/storage/cmd\\nexample.test/storage/pkg/storagecache"))
     sys.exit(int(os.environ.get("FAKE_LIST_EXIT", "0")))
 if sys.argv[1] == "test":
+    if "-skip" in sys.argv and "FAKE_CMD_TEST_EXIT" in os.environ:
+        sys.exit(int(os.environ["FAKE_CMD_TEST_EXIT"]))
     sys.exit(int(os.environ.get("FAKE_TEST_EXIT", "0")))
 if sys.argv[1] == "env":
     print("/tmp/fake-go")
@@ -92,6 +94,33 @@ sys.exit(91)
     def test_json_option_is_passed_to_go(self):
         self.assertEqual(self.run_script("-json").returncode, 0)
         self.assertIn("-json", self.calls()[-1]["args"])
+
+    def test_shards_partition_cmd_and_keep_all_other_packages(self):
+        test = "^TestAPIGetObjectWithMPHandler$"
+        cmd = "example.test/storage/cmd"
+        options = ["test", "-tags", "kqueue", "-race", "-timeout", "90m", "-count=1", "-json"]
+
+        main = self.run_script("--shard=main", "-json")
+        self.assertEqual(main.returncode, 0, main.stderr)
+        self.assertEqual([call["args"] for call in self.calls()[2:]], [
+            options + ["-skip", test, cmd],
+            options + ["example.test/storage", "example.test/storage/pkg/storagecache"],
+        ])
+
+        self.log.unlink()
+        multipart = self.run_script("--shard=multipart", "-json")
+        self.assertEqual(multipart.returncode, 0, multipart.stderr)
+        self.assertEqual([call["args"] for call in self.calls()[2:]], [options + ["-run", test, cmd]])
+
+    def test_shards_check_that_cmd_exists(self):
+        result = self.run_script("--shard=main", FAKE_PACKAGES="example.test/storage")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any(call["args"][0] == "test" for call in self.calls()))
+
+    def test_failed_cmd_does_not_skip_other_packages(self):
+        result = self.run_script("--shard=main", FAKE_CMD_TEST_EXIT="66")
+        self.assertEqual(result.returncode, 66)
+        self.assertEqual(sum(call["args"][0] == "test" for call in self.calls()), 2)
 
     @unittest.skipUnless(shutil.which("make"), "make required")
     def test_make_target_does_not_build_or_generate_ldflags(self):
