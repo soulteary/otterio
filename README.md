@@ -160,7 +160,7 @@ OtterIO does not currently provide an official FreeBSD package. Build from sourc
 
 ### Build from Source
 
-Source builds are intended for developers and advanced users. Install Git, Make, and Go 1.27.4 or newer (see [How to install Go](https://go.dev/doc/install)); `make build` checks dependencies and builds `./otterio`. Export your saved root credentials before running it.
+Source builds are intended for developers and advanced users. Install Git, Make, and Go 1.27.5 or newer (see [How to install Go](https://go.dev/doc/install)); `make build` checks dependencies and builds `./otterio`. Export your saved root credentials before running it.
 
 ```sh
 git clone https://github.com/soulteary/otterio.git

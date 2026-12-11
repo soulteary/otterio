@@ -1,6 +1,6 @@
 module mint.minio.io/healthcheck
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/dgrijalva/jwt-go v3.2.0+incompatible
