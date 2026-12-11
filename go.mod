@@ -1,6 +1,6 @@
 module github.com/soulteary/otterio
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/VividCortex/ewma v1.2.0

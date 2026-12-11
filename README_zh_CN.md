@@ -160,7 +160,7 @@ OtterIO 当前没有官方发布的 FreeBSD 软件包。请按下文[源码构�
 
 ### 源码构建
 
-源码安装仅供开发者与高级用户使用。请准备 Git、Make 与 Go 1.27.4 或更新版本（参见 [Go 安装文档](https://go.dev/doc/install)）；`make build` 会检查依赖并生成 `./otterio`。运行前请导出已保存的 root 凭据。
+源码安装仅供开发者与高级用户使用。请准备 Git、Make 与 Go 1.27.5 或更新版本（参见 [Go 安装文档](https://go.dev/doc/install)）；`make build` 会检查依赖并生成 `./otterio`。运行前请导出已保存的 root 凭据。
 
 ```sh
 git clone https://github.com/soulteary/otterio.git
