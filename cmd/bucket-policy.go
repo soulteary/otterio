@@ -20,7 +20,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -87,6 +86,15 @@ func withObjectTags(r *http.Request, objectTags string) *http.Request {
 // Preserve signed headers and the distinction from existing stored tags.
 func withRequestObjectTags(r *http.Request, requestTags string) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), requestObjectTaggingContextKey{}, requestTags))
+}
+
+func isSupportedJWTClaim(name string) bool {
+	for _, key := range condition.JWTKeys {
+		if key.Name() == name {
+			return true
+		}
+	}
+	return false
 }
 
 func getConditionValues(r *http.Request, lc string, username string, claims map[string]interface{}) map[string][]string {
@@ -163,10 +171,12 @@ func getConditionValues(r *http.Request, lc string, username string, claims map[
 	}
 
 	for key, values := range cloneHeader {
-		// s3:VersionId comes only from the parsed S3 reference. A signed raw
-		// Versionid header must not override the condition evaluator's canonical
-		// lookup and authorize a different version than the one being read.
-		if strings.EqualFold(key, "versionid") {
+		// The x-amz-* family is the only request-header source exposed as
+		// condition keys. Server-derived values (aws:SourceIp, aws:SecureTransport,
+		// aws:username, ...) and request-parameter values (s3:prefix, ...) must not
+		// be synthesizable from an arbitrary client header whose name happens to
+		// match a condition-key spelling.
+		if !strings.HasPrefix(strings.ToLower(key), "x-amz-") {
 			continue
 		}
 		if existingValues, found := args[key]; found {
@@ -176,47 +186,35 @@ func getConditionValues(r *http.Request, lc string, username string, claims map[
 		}
 	}
 
-	var cloneURLValues = url.Values{}
-	for k, v := range r.URL.Query() {
-		cloneURLValues[k] = v
-	}
-
-	for _, objLock := range []string{
-		xhttp.AmzObjectLockMode,
-		xhttp.AmzObjectLockLegalHold,
-		xhttp.AmzObjectLockRetainUntilDate,
-	} {
-		if values, ok := cloneURLValues[objLock]; ok {
-			args[strings.TrimPrefix(objLock, "X-Amz-")] = values
-		}
-		cloneURLValues.Del(objLock)
-	}
-
-	for key, values := range cloneURLValues {
-		if strings.EqualFold(key, "versionid") {
-			continue
-		}
-		if existingValues, found := args[key]; found {
-			args[key] = append(existingValues, values...)
-		} else {
-			args[key] = values
+	// Only request parameters exposed by the S3 condition-key contract may
+	// contribute query values. Listing handlers use url.Values.Get, so only the
+	// first value is effective; evaluating every duplicate would let a policy be
+	// satisfied by a value the handler will not use.
+	for key, values := range r.URL.Query() {
+		switch key {
+		case condition.S3Prefix.Name(), condition.S3Delimiter.Name(), condition.S3MaxKeys.Name():
+			if len(values) > 0 {
+				args[key] = values[:1]
+			}
 		}
 	}
 
 	// JWT specific values
 	for k, v := range claims {
-		// The selected S3 version cannot be replaced by an identity claim.
-		if strings.EqualFold(k, "versionid") {
+		vStr, ok := v.(string)
+		if !ok {
 			continue
 		}
-		vStr, ok := v.(string)
-		if ok {
-			// Special case for AD/LDAP STS users
-			if k == ldapUser {
-				args["user"] = []string{vStr}
-			} else {
-				args[k] = []string{vStr}
-			}
+		// Special case for AD/LDAP STS users
+		if k == ldapUser {
+			args["user"] = []string{vStr}
+			continue
+		}
+		// Only supported JWT condition keys may come from identity claims.
+		// Custom claims cannot replace server-derived or request-parameter
+		// condition values.
+		if isSupportedJWTClaim(k) {
+			args[k] = []string{vStr}
 		}
 	}
 

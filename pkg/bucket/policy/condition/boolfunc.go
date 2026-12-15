@@ -18,7 +18,6 @@ package condition
 
 import (
 	"fmt"
-	"net/http"
 	"reflect"
 	"strconv"
 )
@@ -33,10 +32,7 @@ type booleanFunc struct {
 // evaluate() - evaluates to check whether Key is present in given values or not.
 // Depending on condition boolean value, this function returns true or false.
 func (f booleanFunc) evaluate(values map[string][]string) bool {
-	requestValue, ok := values[http.CanonicalHeaderKey(f.k.Name())]
-	if !ok {
-		requestValue = values[f.k.Name()]
-	}
+	requestValue := getValuesByKey(values, f.k)
 
 	if len(requestValue) == 0 {
 		return false

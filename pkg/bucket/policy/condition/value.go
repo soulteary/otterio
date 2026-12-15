@@ -19,10 +19,24 @@ package condition
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"reflect"
 	"strconv"
 	"strings"
 )
+
+// getValuesByKey returns the request values for a condition key. Server-derived
+// and request-parameter values are stored under their exact condition-key
+// names, while header-backed values use the canonical header spelling. Exact
+// values must win so that a client header cannot shadow a value the server
+// computed (for example, a "Sourceip" header shadowing aws:SourceIp).
+func getValuesByKey(values map[string][]string, key Key) []string {
+	name := key.Name()
+	if rvalues, ok := values[name]; ok {
+		return rvalues
+	}
+	return values[http.CanonicalHeaderKey(name)]
+}
 
 // Splits an incoming path into bucket and object components.
 func path2BucketAndObject(path string) (bucket, object string) {

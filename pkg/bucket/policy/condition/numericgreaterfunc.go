@@ -18,7 +18,6 @@ package condition
 
 import (
 	"fmt"
-	"net/http"
 	"strconv"
 )
 
@@ -39,10 +38,7 @@ type numericGreaterThanFunc struct {
 // evaluate() - evaluates to check whether value by Key in given values is in
 // condition values.
 func (f numericGreaterThanFunc) evaluate(values map[string][]string) bool {
-	requestValue, ok := values[http.CanonicalHeaderKey(f.k.Name())]
-	if !ok {
-		requestValue = values[f.k.Name()]
-	}
+	requestValue := getValuesByKey(values, f.k)
 
 	if len(requestValue) == 0 {
 		return false
@@ -96,10 +92,7 @@ type numericGreaterThanEqualsFunc struct {
 // evaluate() - evaluates to check whether value by Key in given values is NOT in
 // condition values.
 func (f numericGreaterThanEqualsFunc) evaluate(values map[string][]string) bool {
-	requestValue, ok := values[http.CanonicalHeaderKey(f.k.Name())]
-	if !ok {
-		requestValue = values[f.k.Name()]
-	}
+	requestValue := getValuesByKey(values, f.k)
 
 	if len(requestValue) == 0 {
 		return false
