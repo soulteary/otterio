@@ -18,7 +18,6 @@ package condition
 
 import (
 	"fmt"
-	"net/http"
 	"sort"
 
 	"github.com/soulteary/otterio-sdk/v7/pkg/s3utils"
@@ -46,10 +45,7 @@ type stringLikeFunc struct {
 // evaluate() - evaluates to check whether value by Key in given values is wildcard
 // matching in condition values.
 func (f stringLikeFunc) evaluate(values map[string][]string) bool {
-	requestValue, ok := values[http.CanonicalHeaderKey(f.k.Name())]
-	if !ok {
-		requestValue = values[f.k.Name()]
-	}
+	requestValue := getValuesByKey(values, f.k)
 
 	fvalues := f.values.ApplyFunc(substFuncFromValues(values))
 

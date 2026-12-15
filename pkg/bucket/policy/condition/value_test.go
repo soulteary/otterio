@@ -258,3 +258,27 @@ func TestValueUnmarshalJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestGetValuesByKeyPrefersExactName(t *testing.T) {
+	values := map[string][]string{
+		"prefix": {"query-value"},
+		"Prefix": {"header-value"},
+	}
+	if got := getValuesByKey(values, S3Prefix); !reflect.DeepEqual(got, []string{"query-value"}) {
+		t.Fatalf("exact condition key did not win: %v", got)
+	}
+
+	headerOnly := map[string][]string{
+		"X-Amz-Copy-Source": {"/bucket/key"},
+	}
+	if got := getValuesByKey(headerOnly, S3XAmzCopySource); !reflect.DeepEqual(got, []string{"/bucket/key"}) {
+		t.Fatalf("canonical header fallback failed: %v", got)
+	}
+
+	canonicalOnly := map[string][]string{
+		"Prefix": {"header-value"},
+	}
+	if got := getValuesByKey(canonicalOnly, S3Prefix); !reflect.DeepEqual(got, []string{"header-value"}) {
+		t.Fatalf("canonical fallback used for a missing exact key: %v", got)
+	}
+}

@@ -19,7 +19,6 @@ package condition
 import (
 	"fmt"
 	"net"
-	"net/http"
 	"sort"
 )
 
@@ -47,10 +46,7 @@ type ipAddressFunc struct {
 // falls in one of network or not.
 func (f ipAddressFunc) evaluate(values map[string][]string) bool {
 	IPs := []net.IP{}
-	requestValue, ok := values[http.CanonicalHeaderKey(f.k.Name())]
-	if !ok {
-		requestValue = values[f.k.Name()]
-	}
+	requestValue := getValuesByKey(values, f.k)
 
 	for _, s := range requestValue {
 		IP := net.ParseIP(s)

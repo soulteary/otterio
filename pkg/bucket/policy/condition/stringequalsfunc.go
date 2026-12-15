@@ -18,7 +18,6 @@ package condition
 
 import (
 	"fmt"
-	"net/http"
 	"sort"
 
 	"github.com/soulteary/otterio-sdk/v7/pkg/s3utils"
@@ -45,10 +44,7 @@ type stringEqualsFunc struct {
 // evaluate() - evaluates to check whether value by Key in given values is in
 // condition values.
 func (f stringEqualsFunc) evaluate(values map[string][]string) bool {
-	requestValue, ok := values[http.CanonicalHeaderKey(f.k.Name())]
-	if !ok {
-		requestValue = values[f.k.Name()]
-	}
+	requestValue := getValuesByKey(values, f.k)
 
 	fvalues := f.values.ApplyFunc(substFuncFromValues(values))
 	return !fvalues.Intersection(set.CreateStringSet(requestValue...)).IsEmpty()
