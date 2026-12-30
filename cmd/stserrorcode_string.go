@@ -25,9 +25,9 @@ const _STSErrorCode_name = "STSNoneSTSAccessDeniedSTSMissingParameterSTSInvalidP
 var _STSErrorCode_index = [...]uint8{0, 7, 22, 41, 65, 91, 118, 145, 171, 188, 204}
 
 func (i STSErrorCode) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_STSErrorCode_index)-1 {
+	if i < 0 || i > 9 {
 		return "STSErrorCode(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _STSErrorCode_name[_STSErrorCode_index[idx]:_STSErrorCode_index[idx+1]]
 }

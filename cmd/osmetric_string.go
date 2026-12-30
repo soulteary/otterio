@@ -26,9 +26,9 @@ const _osMetric_name = "RemoveAllMkdirAllRenameOpenFileOpenOpenFileDirectIOLstat
 var _osMetric_index = [...]uint8{0, 9, 17, 23, 31, 35, 51, 56, 62, 66, 72, 76}
 
 func (i osMetric) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_osMetric_index)-1 {
+	if i < 0 || i > 10 {
 		return "osMetric(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := uint64(i) - 0
 	return _osMetric_name[_osMetric_index[idx]:_osMetric_index[idx+1]]
 }

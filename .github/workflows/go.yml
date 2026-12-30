@@ -328,7 +328,7 @@ jobs:
   #   runs-on: ubuntu-latest
   #   steps:
   #     - uses: actions/checkout@v7.0.1
-  #     - uses: actions/setup-go@v7.0.0
+  #     - uses: actions/setup-go@v7.1.0
   #       with:
   #         go-version-file: go.mod
   #         cache: true
@@ -380,7 +380,7 @@ jobs:
             go.sum
       - name: Install & run govulncheck
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           govulncheck ./...
 
   # Lightweight static checks: shellcheck on mint scripts.
