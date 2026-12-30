@@ -118,19 +118,21 @@ func TestRunNativeListAndPersistentFlags(t *testing.T) {
 
 func TestRunExplicitStopAndSkipParsing(t *testing.T) {
 	Install()
-	for _, skip := range []bool{false, true} {
-		stop := 0
-		called := false
-		root := &cli.Command{Name: "test", StopOnNthArg: &stop, SkipFlagParsing: skip, Action: func(_ context.Context, cmd *cli.Command) error {
-			called = true
-			if !reflect.DeepEqual(cmd.Args().Slice(), []string{" --help", "-1", "--help"}) {
-				t.Fatalf("args=%#v", cmd.Args().Slice())
+	for _, args := range [][]string{{" --help", "-1", "--help"}, {"--", "", "--quiet"}} {
+		for _, skip := range []bool{false, true} {
+			stop := 0
+			called := false
+			root := &cli.Command{Name: "test", StopOnNthArg: &stop, SkipFlagParsing: skip, Action: func(_ context.Context, cmd *cli.Command) error {
+				called = true
+				if !reflect.DeepEqual(cmd.Args().Slice(), args) {
+					t.Fatalf("args=%#v", cmd.Args().Slice())
+				}
+				return nil
+			}}
+			Configure(root)
+			if err := Run(context.Background(), root, append([]string{"test"}, args...)); err != nil || !called {
+				t.Fatalf("skip=%v err=%v called=%v", skip, err, called)
 			}
-			return nil
-		}}
-		Configure(root)
-		if err := Run(context.Background(), root, []string{"test", " --help", "-1", "--help"}); err != nil || !called {
-			t.Fatalf("skip=%v err=%v called=%v", skip, err, called)
 		}
 	}
 }
